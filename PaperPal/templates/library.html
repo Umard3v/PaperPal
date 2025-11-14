@@ -1,0 +1,378 @@
+{% extends "base.html" %}
+
+{% block title %}My Library - Research Paper Analysis{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h1><i class="fas fa-book me-2"></i>My Research Library</h1>
+                <p class="text-muted mb-0">{{ papers|length }} paper(s) in your collection</p>
+            </div>
+            <div>
+                <button class="btn btn-warning" onclick="removeDuplicates()">
+                    <i class="fas fa-copy me-1"></i>Remove Duplicates
+                </button>
+                <div class="btn-group ms-2">
+                    <button type="button" class="btn btn-success dropdown-toggle" data-bs-toggle="dropdown">
+                        <i class="fas fa-download me-1"></i>Export
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><h6 class="dropdown-header">Export All Papers</h6></li>
+                        <li><a class="dropdown-item" href="{{ url_for('export_library', format='csv') }}">
+                            <i class="fas fa-file-csv me-2"></i>All Papers as CSV
+                        </a></li>
+                        <li><a class="dropdown-item" href="{{ url_for('export_library', format='excel') }}">
+                            <i class="fas fa-file-excel me-2"></i>All Papers as Excel
+                        </a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header">Export Selected Papers</h6></li>
+                        <li><a class="dropdown-item" href="#" onclick="exportSelected('csv')">
+                            <i class="fas fa-file-csv me-2"></i>Selected as CSV
+                        </a></li>
+                        <li><a class="dropdown-item" href="#" onclick="exportSelected('excel')">
+                            <i class="fas fa-file-excel me-2"></i>Selected as Excel
+                        </a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters and Search -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <form method="GET" class="row g-3">
+                    <div class="col-md-4">
+                        <label for="search" class="form-label">Search Papers</label>
+                        <input type="text" class="form-control" id="search" name="search" 
+                               value="{{ search_query or '' }}" placeholder="Search by title, author, or abstract...">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="category" class="form-label">Filter by Category</label>
+                        <select class="form-select" id="category" name="category">
+                            <option value="">All Categories</option>
+                            {% for cat in categories %}
+                            <option value="{{ cat.name }}" {% if current_category == cat.name %}selected{% endif %}>
+                                {{ cat.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">&nbsp;</label>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-filter me-1"></i>Filter
+                            </button>
+                            <a href="{{ url_for('library') }}" class="btn btn-secondary">
+                                <i class="fas fa-times me-1"></i>Clear
+                            </a>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Papers List -->
+{% if papers %}
+<div class="row">
+    <div class="col-12">
+        <form id="libraryForm" method="POST" action="{{ url_for('remove_papers') }}">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                        <label class="form-check-label" for="selectAll">
+                            <strong>Select All Papers</strong>
+                        </label>
+                    </div>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="removeSelected()">
+                        <i class="fas fa-trash me-1"></i>Remove Selected
+                    </button>
+                </div>
+                <div class="list-group list-group-flush">
+                    {% for paper in papers %}
+                    <div class="list-group-item">
+                        <div class="row align-items-start">
+                            <div class="col-md-1">
+                                <div class="form-check mt-1">
+                                    <input class="form-check-input paper-checkbox" type="checkbox" 
+                                           name="selected_papers" value="{{ paper.id }}" 
+                                           id="paper_{{ loop.index }}">
+                                </div>
+                            </div>
+                            <div class="col-md-8">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h5 class="mb-1">{{ paper.title }}</h5>
+                                    <small class="text-muted">{{ paper.created_at.strftime('%Y-%m-%d') }}</small>
+                                </div>
+                                
+                                {% if paper.authors %}
+                                <p class="mb-1 text-muted">
+                                    <i class="fas fa-user me-1"></i>{{ paper.authors|join(', ') }}
+                                </p>
+                                {% endif %}
+                                
+                                {% if paper.abstract %}
+                                <p class="mb-2">{{ paper.abstract[:300] }}{% if paper.abstract|length > 300 %}...{% endif %}</p>
+                                {% endif %}
+                                
+                                <div class="d-flex flex-wrap gap-2 mb-2">
+                                    <span class="badge bg-secondary">{{ paper.category.name if paper.category else 'Uncategorized' }}</span>
+                                    <span class="badge bg-info">{{ paper.source_library }}</span>
+                                    {% if paper.pdf_path %}
+                                    <span class="badge bg-success">
+                                        <i class="fas fa-file-pdf me-1"></i>PDF Available
+                                    </span>
+                                    {% endif %}
+                                    {% if paper.publication_year %}
+                                    <span class="badge bg-warning text-dark">{{ paper.publication_year }}</span>
+                                    {% endif %}
+                                </div>
+                                
+                                {% if paper.keywords %}
+                                <div class="mb-2">
+                                    <small class="text-muted">
+                                        <i class="fas fa-tags me-1"></i>
+                                        {% for keyword in paper.keywords[:5] %}
+                                            <span class="badge bg-light text-dark me-1">{{ keyword }}</span>
+                                        {% endfor %}
+                                        {% if paper.keywords|length > 5 %}
+                                            <span class="text-muted">+{{ paper.keywords|length - 5 }} more</span>
+                                        {% endif %}
+                                    </small>
+                                </div>
+                                {% endif %}
+                                
+                                {% if paper.journal %}
+                                <small class="text-muted">
+                                    <i class="fas fa-journal-whills me-1"></i>{{ paper.journal }}
+                                </small>
+                                {% endif %}
+                                
+                                {% if paper.doi %}
+                                <div class="mt-1">
+                                    <small>
+                                        <a href="https://doi.org/{{ paper.doi }}" target="_blank" class="text-decoration-none">
+                                            <i class="fas fa-external-link-alt me-1"></i>DOI: {{ paper.doi }}
+                                        </a>
+                                    </small>
+                                </div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-3 text-end">
+                                <div class="btn-group-vertical btn-group-sm">
+                                    <button type="button" class="btn btn-outline-primary" 
+                                            onclick="categorizePaper({{ paper.id }})">
+                                        <i class="fas fa-tag me-1"></i>Categorize
+                                    </button>
+                                    <a href="{{ url_for('view_paper', paper_id=paper.id) }}" 
+                                       class="btn btn-outline-info">
+                                        <i class="fas fa-eye me-1"></i>View Details
+                                    </a>
+                                    {% if paper.pdf_path %}
+                                    <button type="button" class="btn btn-outline-success" 
+                                            onclick="viewPDF('{{ paper.pdf_path }}')">
+                                        <i class="fas fa-file-pdf me-1"></i>View PDF
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Pagination (if needed) -->
+{% if papers|length > 20 %}
+<div class="row mt-3">
+    <div class="col-12 text-center">
+        <p class="text-muted">Showing {{ papers|length }} papers. Consider using filters to narrow results.</p>
+    </div>
+</div>
+{% endif %}
+
+{% else %}
+<!-- Empty State -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i class="fas fa-book-open fa-4x text-muted mb-3"></i>
+                <h3>No Papers in Library</h3>
+                {% if search_query or current_category %}
+                <p class="text-muted">No papers match your current search or filter criteria.</p>
+                <a href="{{ url_for('library') }}" class="btn btn-secondary">
+                    <i class="fas fa-times me-1"></i>Clear Filters
+                </a>
+                {% else %}
+                <p class="text-muted">Your research library is empty. Start by searching for papers or uploading PDF files.</p>
+                <div class="mt-3">
+                    <a href="{{ url_for('search_papers') }}" class="btn btn-primary me-2">
+                        <i class="fas fa-search me-1"></i>Search Papers
+                    </a>
+                    <a href="{{ url_for('upload_pdf') }}" class="btn btn-success">
+                        <i class="fas fa-upload me-1"></i>Upload PDFs
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Toggle select all checkboxes
+function toggleSelectAll() {
+    const selectAll = document.getElementById('selectAll');
+    const paperCheckboxes = document.querySelectorAll('.paper-checkbox');
+    
+    paperCheckboxes.forEach(checkbox => {
+        checkbox.checked = selectAll.checked;
+    });
+}
+
+// Remove selected papers with confirmation
+function removeSelected() {
+    const selectedPapers = document.querySelectorAll('.paper-checkbox:checked');
+    
+    if (selectedPapers.length === 0) {
+        alert('Please select papers to remove.');
+        return;
+    }
+    
+    if (confirm(`Are you sure you want to remove ${selectedPapers.length} selected paper(s) from your library? This action cannot be undone.`)) {
+        document.getElementById('libraryForm').submit();
+    }
+}
+
+// Enhanced export with selected papers option
+function exportSelected(format) {
+    const selectedPapers = document.querySelectorAll('.paper-checkbox:checked');
+    
+    if (selectedPapers.length === 0) {
+        if (confirm('No papers selected. Export all papers instead?')) {
+            window.location.href = `{{ url_for('export_library') }}?format=${format}`;
+        }
+        return;
+    }
+    
+    // Create form to submit selected paper IDs
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = `{{ url_for('export_selected') }}`;
+    
+    // Add format parameter
+    const formatInput = document.createElement('input');
+    formatInput.type = 'hidden';
+    formatInput.name = 'format';
+    formatInput.value = format;
+    form.appendChild(formatInput);
+    
+    // Add selected paper IDs
+    selectedPapers.forEach(checkbox => {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'selected_papers';
+        input.value = checkbox.value;
+        form.appendChild(input);
+    });
+    
+    document.body.appendChild(form);
+    form.submit();
+    document.body.removeChild(form);
+}
+
+// Duplicate detection for library
+function removeDuplicates() {
+    if (confirm('This will search for and remove duplicate papers from your library. Continue?')) {
+        fetch('{{ url_for("find_duplicates") }}')
+            .then(response => response.json())
+            .then(data => {
+                if (data.duplicates && data.duplicates.length > 0) {
+                    let message = `Found ${data.duplicates.length} potential duplicate(s):\n\n`;
+                    data.duplicates.forEach((dup, index) => {
+                        message += `${index + 1}. "${dup.title.substring(0, 50)}..."\n`;
+                    });
+                    message += '\nRemove these duplicates?';
+                    
+                    if (confirm(message)) {
+                        // Remove duplicates
+                        Promise.all(data.duplicates.map(dup => 
+                            fetch(`{{ url_for("remove_duplicate", paper_id=dup.id) }}`)
+                        )).then(() => {
+                            location.reload();
+                        });
+                    }
+                } else {
+                    alert('No duplicates found in your library.');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error checking for duplicates. Please try again.');
+            });
+    }
+}
+
+// Categorize paper modal
+function categorizePaper(paperId) {
+    // Implementation for paper categorization
+    alert(`Categorize paper functionality for paper ID: ${paperId}`);
+}
+
+// View PDF functionality
+function viewPDF(pdfPath) {
+    // Open PDF in new window/tab
+    window.open(`/static/uploads/${pdfPath}`, '_blank');
+}
+
+// Enhanced search with real-time filtering
+let searchTimeout;
+function setupSearchFilter() {
+    const searchInput = document.getElementById('search');
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => {
+                // Auto-submit form after user stops typing
+                this.closest('form').submit();
+            }, 800);
+        });
+    }
+}
+
+// Initialize page functionality
+document.addEventListener('DOMContentLoaded', function() {
+    setupSearchFilter();
+    
+    // Update select all state when individual checkboxes change
+    const paperCheckboxes = document.querySelectorAll('.paper-checkbox');
+    const selectAllCheckbox = document.getElementById('selectAll');
+    
+    if (selectAllCheckbox && paperCheckboxes.length > 0) {
+        paperCheckboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+                const checkedCount = document.querySelectorAll('.paper-checkbox:checked').length;
+                selectAllCheckbox.checked = checkedCount === paperCheckboxes.length;
+                selectAllCheckbox.indeterminate = checkedCount > 0 && checkedCount < paperCheckboxes.length;
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

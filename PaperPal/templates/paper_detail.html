@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+
+{% block title %}{{ paper.title }} - Research Paper Details{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb">
+                        <li class="breadcrumb-item"><a href="{{ url_for('library') }}">My Library</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">Paper Details</li>
+                    </ol>
+                </nav>
+            </div>
+            <div class="btn-group">
+                <a href="{{ url_for('library') }}" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left me-1"></i>Back to Library
+                </a>
+                {% if paper.pdf_path %}
+                <button type="button" class="btn btn-success" onclick="viewPDF('{{ paper.pdf_path }}')">
+                    <i class="fas fa-file-pdf me-1"></i>View PDF
+                </button>
+                {% endif %}
+                <form method="POST" action="{{ url_for('delete_paper', paper_id=paper.id) }}" 
+                      style="display: inline;" onsubmit="return confirm('Are you sure you want to delete this paper?')">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-trash me-1"></i>Delete
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Paper Details Card -->
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-file-alt me-2"></i>Paper Information</h5>
+            </div>
+            <div class="card-body">
+                <h2 class="card-title">{{ paper.title }}</h2>
+                
+                {% if paper.authors %}
+                <div class="mb-3">
+                    <h6 class="text-muted">Authors</h6>
+                    <p class="mb-0">
+                        {% for author in paper.authors %}
+                            <span class="badge bg-info me-1">{{ author }}</span>
+                        {% endfor %}
+                    </p>
+                </div>
+                {% endif %}
+                
+                {% if paper.abstract %}
+                <div class="mb-3">
+                    <h6 class="text-muted">Abstract</h6>
+                    <p class="text-justify">{{ paper.abstract }}</p>
+                </div>
+                {% endif %}
+                
+                {% if paper.keywords %}
+                <div class="mb-3">
+                    <h6 class="text-muted">Keywords</h6>
+                    <div>
+                        {% for keyword in paper.keywords %}
+                            <span class="badge bg-light text-dark me-1">{{ keyword }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+                
+                {% if paper.journal %}
+                <div class="mb-3">
+                    <h6 class="text-muted">Journal</h6>
+                    <p class="mb-0">{{ paper.journal }}</p>
+                </div>
+                {% endif %}
+                
+                {% if paper.doi %}
+                <div class="mb-3">
+                    <h6 class="text-muted">DOI</h6>
+                    <p class="mb-0">
+                        <a href="https://doi.org/{{ paper.doi }}" target="_blank" class="text-decoration-none">
+                            <i class="fas fa-external-link-alt me-1"></i>{{ paper.doi }}
+                        </a>
+                    </p>
+                </div>
+                {% endif %}
+                
+                {% if paper.extracted_text %}
+                <div class="mb-3">
+                    <h6 class="text-muted">Full Text Extract</h6>
+                    <div class="card border">
+                        <div class="card-header bg-light">
+                            <small class="text-muted">
+                                <i class="fas fa-file-text me-1"></i>Extracted Text ({{ paper.extracted_text|length }} characters)
+                                <button class="btn btn-sm btn-outline-secondary float-end" 
+                                        onclick="toggleFullText()" id="toggleBtn">
+                                    <i class="fas fa-expand" id="toggleIcon"></i> <span id="toggleText">Expand</span>
+                                </button>
+                            </small>
+                        </div>
+                        <div class="card-body bg-white">
+                            <div id="extractedTextContainer" class="extracted-text-container"
+                                 style="max-height: 300px; overflow-y: auto; font-family: 'Courier New', monospace; font-size: 0.85rem; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; padding: 10px; border-radius: 4px;">
+{{ paper.extracted_text }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <!-- Paper Metadata -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Metadata</h6>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-5">Category:</dt>
+                    <dd class="col-sm-7">
+                        <span class="badge bg-secondary">{{ paper.category.name if paper.category else 'Uncategorized' }}</span>
+                    </dd>
+                    
+                    <dt class="col-sm-5">Source:</dt>
+                    <dd class="col-sm-7">{{ paper.source_library or 'N/A' }}</dd>
+                    
+                    {% if paper.publication_year %}
+                    <dt class="col-sm-5">Year:</dt>
+                    <dd class="col-sm-7">{{ paper.publication_year }}</dd>
+                    {% endif %}
+                    
+                    <dt class="col-sm-5">Added:</dt>
+                    <dd class="col-sm-7">{{ paper.created_at.strftime('%Y-%m-%d %H:%M') }}</dd>
+                    
+                    {% if paper.pdf_path %}
+                    <dt class="col-sm-5">PDF:</dt>
+                    <dd class="col-sm-7">
+                        <span class="badge bg-success">Available</span>
+                    </dd>
+                    {% endif %}
+                </dl>
+            </div>
+        </div>
+        
+        <!-- Related Papers -->
+        {% if suggestions %}
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-lightbulb me-2"></i>Related Papers</h6>
+            </div>
+            <div class="card-body">
+                {% for suggestion in suggestions %}
+                <div class="mb-2 pb-2 {% if not loop.last %}border-bottom{% endif %}">
+                    <h6 class="mb-1">
+                        <a href="{{ url_for('view_paper', paper_id=suggestion.id) }}" class="text-decoration-none">
+                            {{ suggestion.title[:50] }}{% if suggestion.title|length > 50 %}...{% endif %}
+                        </a>
+                    </h6>
+                    {% if suggestion.authors %}
+                    <small class="text-muted">{{ suggestion.authors[:2] | join(', ') }}{% if suggestion.authors|length > 2 %} et al.{% endif %}</small>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+/* Force proper text contrast for extracted text regardless of theme */
+.extracted-text-container {
+    background-color: #ffffff !important;
+    color: #333333 !important;
+    border: 1px solid #dee2e6 !important;
+}
+
+.extracted-text-container * {
+    color: #333333 !important;
+}
+
+/* Ensure text is readable in both light and dark modes */
+[data-bs-theme="dark"] .extracted-text-container {
+    background-color: #ffffff !important;
+    color: #333333 !important;
+}
+
+[data-bs-theme="dark"] .extracted-text-container * {
+    color: #333333 !important;
+}
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function viewPDF(pdfPath) {
+    // In a real implementation, this would serve the PDF file
+    alert('PDF viewing functionality would open: ' + pdfPath);
+    // TODO: Implement actual PDF viewing (could use PDF.js or serve file directly)
+}
+
+function toggleFullText() {
+    const container = document.getElementById('extractedTextContainer');
+    const toggleBtn = document.getElementById('toggleBtn');
+    const toggleIcon = document.getElementById('toggleIcon');
+    const toggleText = document.getElementById('toggleText');
+    
+    if (container.style.maxHeight === '300px' || container.style.maxHeight === '') {
+        // Expand
+        container.style.maxHeight = 'none';
+        container.style.height = 'auto';
+        toggleIcon.className = 'fas fa-compress';
+        toggleText.textContent = 'Collapse';
+        toggleBtn.className = 'btn btn-sm btn-outline-primary float-end';
+    } else {
+        // Collapse
+        container.style.maxHeight = '300px';
+        container.style.height = 'auto';
+        toggleIcon.className = 'fas fa-expand';
+        toggleText.textContent = 'Expand';
+        toggleBtn.className = 'btn btn-sm btn-outline-secondary float-end';
+        
+        // Scroll to top of text container
+        container.scrollTop = 0;
+    }
+}
+</script>
+{% endblock %}

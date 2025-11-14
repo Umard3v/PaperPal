@@ -1,0 +1,10 @@
+# This file ensures the uploads directory is tracked by Git
+# The uploads directory is needed for storing uploaded PDF files
+# 
+# This directory will contain:
+# - User-uploaded research paper PDF files
+# - Processed documents for text extraction
+# - Temporary files during upload processing
+#
+# Note: Actual uploaded files should not be committed to version control
+# Add uploads/* to .gitignore while keeping this .gitkeep file

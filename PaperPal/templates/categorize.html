@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+
+{% block title %}Categorize Paper - Research Paper Analysis{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex align-items-center mb-3">
+            <a href="{{ url_for('library') }}" class="btn btn-outline-secondary me-3">
+                <i class="fas fa-arrow-left me-1"></i>Back to Library
+            </a>
+            <div>
+                <h1><i class="fas fa-tag me-2"></i>Categorize Research Paper</h1>
+                <p class="text-muted mb-0">Assign a category to organize your research paper</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Paper Information -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-file-alt me-2"></i>Paper Details</h5>
+            </div>
+            <div class="card-body">
+                <h4 class="card-title">{{ paper.title }}</h4>
+                
+                {% if paper.authors %}
+                <p class="text-muted mb-2">
+                    <i class="fas fa-user me-1"></i>{{ paper.authors|join(', ') }}
+                </p>
+                {% endif %}
+                
+                {% if paper.abstract %}
+                <p class="mb-3">{{ paper.abstract }}</p>
+                {% endif %}
+                
+                <div class="row">
+                    {% if paper.keywords %}
+                    <div class="col-md-6 mb-2">
+                        <strong>Keywords:</strong>
+                        <div class="mt-1">
+                            {% for keyword in paper.keywords %}
+                            <span class="badge bg-light text-dark me-1">{{ keyword }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    <div class="col-md-6">
+                        <div class="row">
+                            {% if paper.journal %}
+                            <div class="col-12 mb-1">
+                                <small class="text-muted">
+                                    <i class="fas fa-journal-whills me-1"></i>{{ paper.journal }}
+                                </small>
+                            </div>
+                            {% endif %}
+                            
+                            {% if paper.publication_year %}
+                            <div class="col-12 mb-1">
+                                <small class="text-muted">
+                                    <i class="fas fa-calendar me-1"></i>{{ paper.publication_year }}
+                                </small>
+                            </div>
+                            {% endif %}
+                            
+                            <div class="col-12 mb-1">
+                                <small class="text-muted">
+                                    <i class="fas fa-database me-1"></i>{{ paper.source_library }}
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                {% if paper.doi %}
+                <div class="mt-2">
+                    <small>
+                        <a href="https://doi.org/{{ paper.doi }}" target="_blank" class="text-decoration-none">
+                            <i class="fas fa-external-link-alt me-1"></i>DOI: {{ paper.doi }}
+                        </a>
+                    </small>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Categorization Form -->
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-tags me-2"></i>Select Category</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    {% if suggested_category %}
+                    <div class="alert alert-info">
+                        <i class="fas fa-lightbulb me-2"></i>
+                        <strong>Suggested Category:</strong> {{ suggested_category }}
+                        <div class="mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-primary" 
+                                    onclick="selectSuggestedCategory('{{ suggested_category }}')">
+                                <i class="fas fa-check me-1"></i>Use Suggestion
+                            </button>
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    <div class="mb-3">
+                        <label for="category" class="form-label">Choose Category *</label>
+                        <select class="form-select" id="category" name="category" required>
+                            <option value="">Select a category...</option>
+                            {% for cat in categories %}
+                            <option value="{{ cat }}" 
+                                    {% if cat == paper.category %}selected{% endif %}
+                                    {% if cat == suggested_category %}data-suggested="true"{% endif %}>
+                                {{ cat }}
+                                {% if cat == suggested_category %} (Suggested){% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text">Select the most appropriate category for this paper</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="custom_category" class="form-label">Or Create New Category</label>
+                        <input type="text" class="form-control" id="custom_category" name="custom_category" 
+                               placeholder="Enter new category name...">
+                        <div class="form-text">Create a custom category if none of the existing ones fit</div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('library') }}" class="btn btn-secondary">
+                            <i class="fas fa-times me-1"></i>Cancel
+                        </a>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-save me-1"></i>Save Category
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Category Information -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Category Guidelines</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <h6><i class="fas fa-brain text-primary me-1"></i>AI/ML Categories</h6>
+                    <ul class="small mb-2">
+                        <li><strong>Machine Learning:</strong> General ML algorithms and methods</li>
+                        <li><strong>Deep Learning:</strong> Neural networks and deep architectures</li>
+                        <li><strong>Computer Vision:</strong> Image and video processing</li>
+                        <li><strong>NLP:</strong> Natural language processing and text analysis</li>
+                    </ul>
+                </div>
+                
+                <div class="mb-3">
+                    <h6><i class="fas fa-code text-success me-1"></i>Computing Categories</h6>
+                    <ul class="small mb-2">
+                        <li><strong>Software Engineering:</strong> Development and methodologies</li>
+                        <li><strong>Database Systems:</strong> Data storage and retrieval</li>
+                        <li><strong>Cybersecurity:</strong> Security and privacy</li>
+                        <li><strong>Robotics:</strong> Automation and control systems</li>
+                    </ul>
+                </div>
+                
+                <div class="alert alert-light">
+                    <small>
+                        <i class="fas fa-tip me-1"></i>
+                        <strong>Tip:</strong> Choose the most specific category that applies. 
+                        You can create custom categories for specialized research areas.
+                    </small>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Current Category -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-bookmark me-2"></i>Current Status</h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center">
+                    <p class="mb-2">Current Category:</p>
+                    <span class="badge bg-secondary fs-6 px-3 py-2">{{ paper.category }}</span>
+                    
+                    {% if paper.category == 'Uncategorized' %}
+                    <div class="mt-2">
+                        <small class="text-muted">
+                            <i class="fas fa-exclamation-triangle me-1"></i>
+                            This paper needs categorization
+                        </small>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Category Buttons -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-zap me-2"></i>Quick Select</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted mb-3">Click on a category for quick selection:</p>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for cat in categories %}
+                    {% if cat != 'Uncategorized' %}
+                    <button type="button" class="btn btn-outline-primary btn-sm" 
+                            onclick="quickSelectCategory('{{ cat }}')">
+                        {{ cat }}
+                    </button>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function selectSuggestedCategory(category) {
+    document.getElementById('category').value = category;
+    document.getElementById('custom_category').value = '';
+    
+    // Highlight the selected option
+    const select = document.getElementById('category');
+    const option = select.querySelector(`option[value="${category}"]`);
+    if (option) {
+        option.style.backgroundColor = 'var(--bs-success)';
+        option.style.color = 'white';
+    }
+}
+
+function quickSelectCategory(category) {
+    document.getElementById('category').value = category;
+    document.getElementById('custom_category').value = '';
+    
+    // Visual feedback
+    const buttons = document.querySelectorAll('.btn-outline-primary');
+    buttons.forEach(btn => {
+        btn.classList.remove('active');
+        if (btn.textContent.trim() === category) {
+            btn.classList.add('active');
+        }
+    });
+}
+
+// Clear category selection when custom category is being typed
+document.getElementById('custom_category').addEventListener('input', function() {
+    if (this.value.trim()) {
+        document.getElementById('category').value = '';
+        
+        // Remove active state from quick select buttons
+        const buttons = document.querySelectorAll('.btn-outline-primary');
+        buttons.forEach(btn => btn.classList.remove('active'));
+    }
+});
+
+// Clear custom category when dropdown is selected
+document.getElementById('category').addEventListener('change', function() {
+    if (this.value) {
+        document.getElementById('custom_category').value = '';
+        
+        // Update quick select buttons
+        const buttons = document.querySelectorAll('.btn-outline-primary');
+        buttons.forEach(btn => {
+            btn.classList.remove('active');
+            if (btn.textContent.trim() === this.value) {
+                btn.classList.add('active');
+            }
+        });
+    }
+});
+
+// Form validation
+document.querySelector('form').addEventListener('submit', function(e) {
+    const category = document.getElementById('category').value;
+    const customCategory = document.getElementById('custom_category').value.trim();
+    
+    if (!category && !customCategory) {
+        e.preventDefault();
+        alert('Please select a category or enter a custom category name.');
+        return;
+    }
+    
+    if (customCategory && customCategory.length < 2) {
+        e.preventDefault();
+        alert('Custom category name must be at least 2 characters long.');
+        return;
+    }
+});
+
+// Highlight suggested category on page load
+document.addEventListener('DOMContentLoaded', function() {
+    const suggestedOption = document.querySelector('option[data-suggested="true"]');
+    if (suggestedOption) {
+        suggestedOption.style.backgroundColor = 'var(--bs-info)';
+        suggestedOption.style.color = 'white';
+    }
+});
+</script>
+{% endblock %}

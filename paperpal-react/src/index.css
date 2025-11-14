@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom styles for Research Paper Analysis */
+.paper-item {
+  @apply transition-colors duration-200 hover:bg-blue-50 dark:hover:bg-gray-800;
+}
+
+.paper-item.selected {
+  @apply bg-blue-100 dark:bg-blue-900 border-l-4 border-l-blue-500;
+}
+
+.keyword-tag {
+  @apply bg-blue-100 text-blue-800 border border-blue-200 rounded px-2 py-1 text-xs inline-block m-0.5;
+}
+
+.search-result-card {
+  @apply transition-transform duration-200 hover:-translate-y-1;
+}
+
+.file-drop-zone {
+  @apply border-2 border-dashed border-gray-300 rounded-lg p-8 text-center transition-colors duration-300;
+}
+
+.file-drop-zone:hover {
+  @apply border-blue-500;
+}
+
+.file-drop-zone.dragover {
+  @apply border-green-500 bg-green-50;
+}
+
+/* Alert enhancements */
+.alert {
+  @apply border-none rounded-lg;
+}
+
+/* Animation classes */
+.fade-in {
+  animation: fade-in 0.5s ease-out;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Dark theme support */
+@media (prefers-color-scheme: dark) {
+  .file-drop-zone {
+    @apply bg-gray-800 border-gray-600;
+  }
+  
+  .paper-item:hover {
+    @apply bg-gray-800;
+  }
+  
+  .paper-item.selected {
+    @apply bg-blue-900;
+  }
+}

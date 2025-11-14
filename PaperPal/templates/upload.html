@@ -1,0 +1,459 @@
+{% extends "base.html" %}
+
+{% block title %}Upload PDFs - Research Paper Analysis{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1><i class="fas fa-upload me-2"></i>Upload Research Paper PDFs</h1>
+        <p class="text-muted">Upload PDF files to extract and analyze research papers automatically</p>
+    </div>
+</div>
+
+<!-- Upload Form -->
+{% if not paper_data %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-file-upload me-2"></i>File Upload</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data" id="uploadForm">
+                    <div class="mb-3">
+                        <label for="pdf_file" class="form-label">Select PDF Files *</label>
+                        <input type="file" class="form-control" id="pdf_file" name="pdf_file" 
+                               accept=".pdf" required>
+                        <div class="form-text">
+                            Select a PDF file. Maximum file size: 16MB per file.
+                        </div>
+                    </div>
+                    
+                    <div id="filePreview" class="mb-3" style="display: none;">
+                        <h6>Selected Files:</h6>
+                        <div id="fileList" class="list-group"></div>
+                    </div>
+                    
+                    <div class="text-center">
+                        <button type="submit" class="btn btn-success" id="uploadBtn">
+                            <i class="fas fa-upload me-2"></i>Upload and Process PDFs
+                        </button>
+                        <button type="button" class="btn btn-secondary ms-2" onclick="clearFiles()">
+                            <i class="fas fa-times me-2"></i>Clear Selection
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Upload Progress -->
+{% if not paper_data %}
+<div id="uploadProgress" class="row mb-4" style="display: none;">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <h5><i class="fas fa-spinner fa-spin me-2"></i>Processing Files...</h5>
+                <div class="progress">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                         id="progressBar" role="progressbar" style="width: 0%"></div>
+                </div>
+                <p class="mt-2 mb-0" id="progressText">Uploading files...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Extraction Results (shown after successful processing) -->
+{% if paper_data %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card border-success">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-check-circle me-2"></i>PDF Processing Complete
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-success">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Success!</strong> Your PDF has been processed. Please review the extracted information below and make any necessary corrections before saving to your library.
+                </div>
+                
+                <form method="POST" action="{{ url_for('save_uploaded_paper') }}" id="saveForm">
+                    <!-- Hidden fields for file info -->
+                    <input type="hidden" name="file_path" value="{{ paper_data.file_path }}">
+                    <input type="hidden" name="extracted_text" value="{{ paper_data.extracted_text }}">
+                    
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                <label for="title" class="form-label">Title *</label>
+                                <input type="text" class="form-control" id="title" name="title" 
+                                       value="{{ paper_data.title }}" required>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="authors" class="form-label">Authors</label>
+                                <input type="text" class="form-control" id="authors" name="authors" 
+                                       value="{% if paper_data.authors %}{{ paper_data.authors | join(', ') }}{% endif %}" 
+                                       placeholder="Author 1, Author 2, Author 3...">
+                                <div class="form-text">Separate multiple authors with commas</div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="abstract" class="form-label">Abstract</label>
+                                <textarea class="form-control" id="abstract" name="abstract" 
+                                          rows="4" placeholder="Paper abstract...">{{ paper_data.abstract }}</textarea>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label for="keywords" class="form-label">Keywords</label>
+                                <input type="text" class="form-control" id="keywords" name="keywords" 
+                                       value="{% if paper_data.keywords %}{{ paper_data.keywords | join(', ') }}{% endif %}" 
+                                       placeholder="keyword1, keyword2, keyword3...">
+                                <div class="form-text">Separate keywords with commas</div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="category" class="form-label">Category</label>
+                                <select class="form-select" id="category" name="category">
+                                    {% for cat in categories %}
+                                    <option value="{{ cat.name }}" {% if cat.name == paper_data.category %}selected{% endif %}>
+                                        {{ cat.name }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                {% if paper_data.confidence %}
+                                <div class="form-text">
+                                    <small class="text-muted">
+                                        AI Confidence: {{ "%.1f" | format(paper_data.confidence * 100) }}%
+                                    </small>
+                                </div>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Extraction Info</label>
+                                <div class="small text-muted">
+                                    <div><strong>Text Length:</strong> {{ paper_data.extracted_text | length }} characters</div>
+                                    <div><strong>Authors Found:</strong> {{ paper_data.authors | length if paper_data.authors else 0 }}</div>
+                                    <div><strong>Keywords Found:</strong> {{ paper_data.keywords | length if paper_data.keywords else 0 }}</div>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <div class="card border">
+                                    <div class="card-header bg-light p-2">
+                                        <h6 class="card-title mb-0">
+                                            <i class="fas fa-file-text me-1"></i>Extracted Text Preview
+                                        </h6>
+                                    </div>
+                                    <div class="card-body bg-white p-2 extracted-text-preview">
+                                        <small class="extracted-text-preview" style="font-family: 'Courier New', monospace; line-height: 1.3; word-wrap: break-word; display: block;">
+                                            {{ paper_data.extracted_text[:200] }}{% if paper_data.extracted_text | length > 200 %}...{% endif %}
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="text-center">
+                        <button type="submit" class="btn btn-success btn-lg me-3">
+                            <i class="fas fa-save me-2"></i>Save to My Library
+                        </button>
+                        <a href="{{ url_for('upload_pdf') }}" class="btn btn-secondary">
+                            <i class="fas fa-upload me-2"></i>Upload Another PDF
+                        </a>
+                        <a href="{{ url_for('library') }}" class="btn btn-info">
+                            <i class="fas fa-book me-2"></i>View My Library
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Processing Information -->
+{% if not paper_data %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>What Happens During Processing</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <div class="text-center">
+                            <i class="fas fa-file-pdf fa-3x text-danger mb-2"></i>
+                            <h6>1. File Validation</h6>
+                            <p class="small text-muted">Validate PDF format and integrity</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="text-center">
+                            <i class="fas fa-text-width fa-3x text-primary mb-2"></i>
+                            <h6>2. Text Extraction</h6>
+                            <p class="small text-muted">Extract text content from PDFs</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="text-center">
+                            <i class="fas fa-brain fa-3x text-warning mb-2"></i>
+                            <h6>3. Content Analysis</h6>
+                            <p class="small text-muted">Identify title, abstract, and keywords</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="text-center">
+                            <i class="fas fa-save fa-3x text-success mb-2"></i>
+                            <h6>4. Store & Organize</h6>
+                            <p class="small text-muted">Save to your research library</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tips and Guidelines -->
+<div class="row">
+    <div class="col-md-6 mb-3">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-lightbulb me-2"></i>Upload Tips</h5>
+            </div>
+            <div class="card-body">
+                <ul class="mb-0">
+                    <li>Use high-quality PDF files for better text extraction</li>
+                    <li>Ensure PDFs are not password-protected</li>
+                    <li>Academic papers work best (structured format)</li>
+                    <li>Scanned PDFs may have limited text extraction</li>
+                    <li>File names should be descriptive</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6 mb-3">
+        <div class="card h-100">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-exclamation-triangle me-2"></i>Troubleshooting</h5>
+            </div>
+            <div class="card-body">
+                <ul class="mb-0">
+                    <li><strong>Upload fails:</strong> Check file size (max 16MB)</li>
+                    <li><strong>No text extracted:</strong> PDF may be image-based</li>
+                    <li><strong>Poor extraction:</strong> Try a different PDF version</li>
+                    <li><strong>Duplicate warning:</strong> File already exists</li>
+                    <li><strong>Processing error:</strong> PDF may be corrupted</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Supported Features -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-check-circle me-2"></i>Extraction Features</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 mb-2">
+                        <i class="fas fa-heading text-primary me-2"></i>
+                        <strong>Title Detection:</strong> Automatic paper title identification
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <i class="fas fa-file-alt text-info me-2"></i>
+                        <strong>Abstract Extraction:</strong> Key summary section detection
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <i class="fas fa-tags text-success me-2"></i>
+                        <strong>Keywords:</strong> Automatic keyword identification
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <i class="fas fa-user text-warning me-2"></i>
+                        <strong>Author Detection:</strong> Author name extraction
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <i class="fas fa-text-width text-secondary me-2"></i>
+                        <strong>Full Text:</strong> Complete document text extraction
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <i class="fas fa-robot text-primary me-2"></i>
+                        <strong>Auto-Categorization:</strong> Intelligent category suggestions
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_head %}
+<style>
+/* Force proper text contrast for extracted text regardless of theme */
+.extracted-text-preview {
+    background-color: #ffffff !important;
+    color: #333333 !important;
+}
+
+.extracted-text-preview * {
+    color: #333333 !important;
+}
+
+/* Ensure text is readable in both light and dark modes */
+[data-bs-theme="dark"] .extracted-text-preview {
+    background-color: #ffffff !important;
+    color: #333333 !important;
+}
+
+[data-bs-theme="dark"] .extracted-text-preview * {
+    color: #333333 !important;
+}
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+{% if not paper_data %}
+document.getElementById('pdf_file').addEventListener('change', function(e) {
+    const files = e.target.files;
+    const filePreview = document.getElementById('filePreview');
+    const fileList = document.getElementById('fileList');
+    
+    if (files.length > 0) {
+        fileList.innerHTML = '';
+        
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            const fileItem = document.createElement('div');
+            fileItem.className = 'list-group-item d-flex justify-content-between align-items-center';
+            
+            const fileInfo = document.createElement('div');
+            fileInfo.innerHTML = `
+                <i class="fas fa-file-pdf text-danger me-2"></i>
+                <strong>${file.name}</strong>
+                <small class="text-muted ms-2">(${formatFileSize(file.size)})</small>
+            `;
+            
+            const fileStatus = document.createElement('span');
+            if (file.size > 16 * 1024 * 1024) { // 16MB
+                fileStatus.className = 'badge bg-danger';
+                fileStatus.textContent = 'Too Large';
+            } else if (!file.name.toLowerCase().endsWith('.pdf')) {
+                fileStatus.className = 'badge bg-warning';
+                fileStatus.textContent = 'Not PDF';
+            } else {
+                fileStatus.className = 'badge bg-success';
+                fileStatus.textContent = 'Ready';
+            }
+            
+            fileItem.appendChild(fileInfo);
+            fileItem.appendChild(fileStatus);
+            fileList.appendChild(fileItem);
+        }
+        
+        filePreview.style.display = 'block';
+    } else {
+        filePreview.style.display = 'none';
+    }
+});
+
+document.getElementById('uploadForm').addEventListener('submit', function(e) {
+    const files = document.getElementById('pdf_file').files;
+    
+    if (files.length === 0) {
+        e.preventDefault();
+        alert('Please select a PDF file.');
+        return;
+    }
+    
+    // Check file sizes and types
+    let hasErrors = false;
+    for (let file of files) {
+        if (file.size > 16 * 1024 * 1024) {
+            alert(`File "${file.name}" is too large. Maximum size is 16MB.`);
+            hasErrors = true;
+        }
+        if (!file.name.toLowerCase().endsWith('.pdf')) {
+            alert(`File "${file.name}" is not a PDF file.`);
+            hasErrors = true;
+        }
+    }
+    
+    if (hasErrors) {
+        e.preventDefault();
+        return;
+    }
+    
+    // Show progress
+    showUploadProgress();
+});
+
+function clearFiles() {
+    document.getElementById('pdf_file').value = '';
+    document.getElementById('filePreview').style.display = 'none';
+}
+
+function showUploadProgress() {
+    const progressDiv = document.getElementById('uploadProgress');
+    const progressBar = document.getElementById('progressBar');
+    const progressText = document.getElementById('progressText');
+    const uploadBtn = document.getElementById('uploadBtn');
+    
+    progressDiv.style.display = 'block';
+    uploadBtn.disabled = true;
+    uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+    
+    // Simulate progress
+    let progress = 0;
+    const interval = setInterval(() => {
+        progress += Math.random() * 20;
+        if (progress > 90) progress = 90;
+        
+        progressBar.style.width = progress + '%';
+        
+        if (progress < 30) {
+            progressText.textContent = 'Uploading files...';
+        } else if (progress < 60) {
+            progressText.textContent = 'Extracting text content...';
+        } else if (progress < 90) {
+            progressText.textContent = 'Analyzing document structure...';
+        }
+    }, 500);
+    
+    // Clear interval when form actually submits
+    setTimeout(() => {
+        clearInterval(interval);
+        progressBar.style.width = '100%';
+        progressText.textContent = 'Processing complete!';
+    }, 3000);
+}
+
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+{% endif %}
+</script>
+{% endblock %}

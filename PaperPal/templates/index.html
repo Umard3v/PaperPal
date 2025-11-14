@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Research Paper Analysis{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="jumbotron bg-primary text-white rounded p-5 mb-4">
+            <h1 class="display-4">
+                <i class="fas fa-microscope me-3"></i>Research Paper Analysis
+            </h1>
+            <p class="lead">
+                Automated solution for research paper retrieval, extraction, and organization from major digital libraries.
+            </p>
+            <hr class="my-4">
+            <p>Search, organize, and analyze research papers from Google Scholar, IEEE Xplore, ACM, ScienceDirect, and PubMed.</p>
+            <a class="btn btn-light btn-lg" href="{{ url_for('search_papers') }}" role="button">
+                <i class="fas fa-search me-2"></i>Start Searching
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="card bg-info text-white">
+            <div class="card-body text-center">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h3 class="card-title mb-0">{{ stats.total_papers }}</h3>
+                        <p class="card-text">Total Papers</p>
+                    </div>
+                    <i class="fas fa-file-alt fa-2x"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card bg-success text-white">
+            <div class="card-body text-center">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h3 class="card-title mb-0">{{ stats.categories }}</h3>
+                        <p class="card-text">Categories</p>
+                    </div>
+                    <i class="fas fa-tags fa-2x"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card bg-warning text-dark">
+            <div class="card-body text-center">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h3 class="card-title mb-0">5</h3>
+                        <p class="card-text">Digital Libraries</p>
+                    </div>
+                    <i class="fas fa-database fa-2x"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card bg-secondary text-white">
+            <div class="card-body text-center">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h3 class="card-title mb-0">{{ stats.recent_papers|length }}</h3>
+                        <p class="card-text">Recent Uploads</p>
+                    </div>
+                    <i class="fas fa-clock fa-2x"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mb-4">
+    <div class="col-12">
+        <h2><i class="fas fa-bolt me-2"></i>Quick Actions</h2>
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-search fa-3x text-primary mb-3"></i>
+                        <h5 class="card-title">Search Papers</h5>
+                        <p class="card-text">Find research papers from multiple digital libraries using keywords.</p>
+                        <a href="{{ url_for('search_papers') }}" class="btn btn-primary">
+                            <i class="fas fa-search me-1"></i>Search Now
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-upload fa-3x text-success mb-3"></i>
+                        <h5 class="card-title">Upload PDFs</h5>
+                        <p class="card-text">Upload research paper PDFs for automatic text extraction and analysis.</p>
+                        <a href="{{ url_for('upload_pdf') }}" class="btn btn-success">
+                            <i class="fas fa-upload me-1"></i>Upload Files
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-book fa-3x text-info mb-3"></i>
+                        <h5 class="card-title">My Library</h5>
+                        <p class="card-text">View, organize, and manage your collection of research papers.</p>
+                        <a href="{{ url_for('library') }}" class="btn btn-info">
+                            <i class="fas fa-book me-1"></i>View Library
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Papers -->
+{% if stats.recent_papers %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="fas fa-clock me-2"></i>Recent Papers</h2>
+        <div class="card">
+            <div class="card-body">
+                <div class="list-group list-group-flush">
+                    {% for paper in stats.recent_papers %}
+                    <div class="list-group-item">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">{{ paper.title }}</h6>
+                            <small class="text-muted">{{ paper.created_at.strftime('%Y-%m-%d') }}</small>
+                        </div>
+                        <p class="mb-1 text-muted">
+                            {% if paper.authors %}
+                                <i class="fas fa-user me-1"></i>{{ paper.authors|join(', ') }}
+                            {% endif %}
+                            {% if paper.journal %}
+                                <i class="fas fa-journal-whills ms-3 me-1"></i>{{ paper.journal }}
+                            {% endif %}
+                        </p>
+                        <small>
+                            <span class="badge bg-secondary">{{ paper.category }}</span>
+                            <span class="badge bg-info ms-1">{{ paper.source_library }}</span>
+                        </small>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="text-center mt-3">
+                    <a href="{{ url_for('library') }}" class="btn btn-outline-primary">
+                        <i class="fas fa-arrow-right me-1"></i>View All Papers
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body text-center">
+                <i class="fas fa-file-alt fa-4x text-muted mb-3"></i>
+                <h4>No Papers Yet</h4>
+                <p class="text-muted">Start by searching for papers or uploading PDF files to build your research library.</p>
+                <div class="mt-3">
+                    <a href="{{ url_for('search_papers') }}" class="btn btn-primary me-2">
+                        <i class="fas fa-search me-1"></i>Search Papers
+                    </a>
+                    <a href="{{ url_for('upload_pdf') }}" class="btn btn-success">
+                        <i class="fas fa-upload me-1"></i>Upload PDFs
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Features Overview -->
+<div class="row mt-5">
+    <div class="col-12">
+        <h2><i class="fas fa-star me-2"></i>Key Features</h2>
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <i class="fas fa-globe text-primary me-2"></i>Multi-Library Search
+                        </h5>
+                        <p class="card-text">Search across Google Scholar, IEEE Xplore, ACM, ScienceDirect, and PubMed simultaneously.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <i class="fas fa-copy text-warning me-2"></i>Duplicate Detection
+                        </h5>
+                        <p class="card-text">Automatically identify and remove duplicate papers from your search results.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <i class="fas fa-file-pdf text-danger me-2"></i>PDF Processing
+                        </h5>
+                        <p class="card-text">Upload PDFs and extract key sections including title, abstract, and keywords automatically.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">
+                            <i class="fas fa-download text-success me-2"></i>Data Export
+                        </h5>
+                        <p class="card-text">Export your organized research data to CSV or Excel formats for further analysis.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

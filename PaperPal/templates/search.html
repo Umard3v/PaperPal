@@ -1,0 +1,812 @@
+{% extends "base.html" %}
+
+{% block title %}Search Papers - Research Paper Analysis{% endblock %}
+
+{% block extra_head %}
+<style>
+.save-paper-btn {
+    transition: all 0.3s ease;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.save-paper-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.save-paper-btn:disabled {
+    opacity: 0.8;
+    cursor: not-allowed;
+}
+
+.card-body {
+    position: relative;
+}
+
+.paper-saved-indicator {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: rgba(40, 167, 69, 0.1);
+    color: #28a745;
+    border: 1px solid #28a745;
+    border-radius: 15px;
+    padding: 2px 8px;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1><i class="fas fa-search me-2"></i>Search Research Papers</h1>
+        <p class="text-muted">Search for research papers across multiple digital libraries</p>
+    </div>
+</div>
+
+<!-- Search Form -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Search Parameters</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    <div class="row">
+                        <div class="col-md-8 mb-3">
+                            <label for="query" class="form-label">Search Keywords *</label>
+                            <input type="text" class="form-control" id="query" name="query" 
+                                   value="{{ query or '' }}" placeholder="Enter keywords (e.g., machine learning, neural networks)"
+                                   required>
+                            <div class="form-text">Use specific keywords related to your research topic</div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Digital Libraries *</label>
+                            <div class="border rounded p-3" style="max-height: 200px; overflow-y: auto;">
+                                {% for lib_id, lib_name in libraries.items() %}
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="libraries" 
+                                           value="{{ lib_id }}" id="{{ lib_id }}"
+                                           {% if selected_libraries and lib_id in selected_libraries %}checked{% endif %}>
+                                    <label class="form-check-label" for="{{ lib_id }}">
+                                        {{ lib_name }}
+                                    </label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <div class="form-text">Select at least one library to search</div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-search me-2"></i>Search Papers
+                            </button>
+                            <button type="button" class="btn btn-secondary ms-2" onclick="selectAllLibraries()">
+                                <i class="fas fa-check-double me-2"></i>Select All Libraries
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Search Results -->
+{% if results %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-list me-2"></i>Search Results ({{ results|length }} papers found)
+                </h5>
+                <div>
+                    <button type="button" class="btn btn-warning btn-sm" onclick="removeDuplicates()">
+                        <i class="fas fa-copy me-1"></i>Remove Duplicates
+                    </button>
+                    <button type="button" class="btn btn-success btn-sm" onclick="addSelectedToLibrary()">
+                        <i class="fas fa-plus me-1"></i>Add Selected to Library
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <form id="resultsForm" method="POST" action="{{ url_for('add_to_library') }}">
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                            <label class="form-check-label" for="selectAll">
+                                <strong>Select All Results</strong>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        {% for paper in results %}
+                        <div class="col-md-6 mb-3">
+                            <div class="card h-100">
+                                <div class="card-body">
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input paper-checkbox" type="checkbox" 
+                                               name="selected_papers" value="{{ paper|safe_json|e }}" 
+                                               id="paper_{{ loop.index }}">
+                                        <label class="form-check-label fw-bold" for="paper_{{ loop.index }}">
+                                            {{ paper.title }}
+                                        </label>
+                                    </div>
+                                    
+                                    <p class="text-muted small mb-2">
+                                        {% if paper.authors %}
+                                            <i class="fas fa-user me-1"></i>{{ paper.authors|join(', ') }}
+                                        {% endif %}
+                                    </p>
+                                    
+                                    <p class="card-text small">{{ paper.abstract[:200] }}{% if paper.abstract|length > 200 %}...{% endif %}</p>
+                                    
+                                    <div class="mt-auto">
+                                        <div class="row small text-muted">
+                                            {% if paper.year %}
+                                            <div class="col-6">
+                                                <i class="fas fa-calendar me-1"></i>{{ paper.year }}
+                                            </div>
+                                            {% endif %}
+                                            <div class="col-6">
+                                                <span class="badge bg-info">{{ paper.source }}</span>
+                                            </div>
+                                        </div>
+                                        {% if paper.journal %}
+                                        <div class="mt-1 small text-muted">
+                                            <i class="fas fa-journal-whills me-1"></i>{{ paper.journal }}
+                                        </div>
+                                        {% endif %}
+                                        {% if paper.doi %}
+                                        <div class="mt-1 small">
+                                            <a href="https://doi.org/{{ paper.doi }}" target="_blank" class="text-decoration-none">
+                                                <i class="fas fa-external-link-alt me-1"></i>DOI: {{ paper.doi }}
+                                            </a>
+                                        </div>
+                                        {% endif %}
+                                        
+                                        <!-- Individual Save to Library Button -->
+                                        <div class="mt-2 d-grid">
+                                            {% if current_user.is_authenticated %}
+                                            <button class="btn btn-outline-success btn-sm save-paper-btn" 
+                                                    data-paper-data="{{ paper|safe_json|e }}"
+                                                    data-paper-index="{{ loop.index }}"
+                                                    onclick="saveToLibrary(this)">
+                                                <i class="fas fa-bookmark me-1"></i>Save to My Library
+                                            </button>
+                                            {% else %}
+                                            <button class="btn btn-outline-secondary btn-sm" 
+                                                    onclick="showLoginPrompt()" 
+                                                    title="Login to save papers">
+                                                <i class="fas fa-bookmark me-1"></i>Save to My Library
+                                            </button>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    
+                    <div class="text-center mt-3">
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-plus me-2"></i>Add Selected Papers to Library
+                        </button>
+                        <button type="button" class="btn btn-danger ms-2" onclick="removeSelected()">
+                            <i class="fas fa-trash me-2"></i>Remove Selected from Results
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Help Section -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-question-circle me-2"></i>Search Tips</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-lightbulb me-2"></i>Effective Keywords</h6>
+                        <ul class="small">
+                            <li>Use specific technical terms</li>
+                            <li>Include synonyms and variations</li>
+                            <li>Try different combinations</li>
+                            <li>Use quotes for exact phrases</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-database me-2"></i>Library Coverage</h6>
+                        <ul class="small">
+                            <li><strong>Google Scholar:</strong> Broad academic coverage</li>
+                            <li><strong>IEEE Xplore:</strong> Engineering and technology</li>
+                            <li><strong>ACM:</strong> Computer science and computing</li>
+                            <li><strong>ScienceDirect:</strong> Sciences and medicine</li>
+                            <li><strong>PubMed:</strong> Life sciences and biomedicine</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function selectAllLibraries() {
+    const checkboxes = document.querySelectorAll('input[name="libraries"]');
+    checkboxes.forEach(checkbox => checkbox.checked = true);
+}
+
+function toggleSelectAll() {
+    const selectAll = document.getElementById('selectAll');
+    const paperCheckboxes = document.querySelectorAll('.paper-checkbox');
+    
+    paperCheckboxes.forEach(checkbox => {
+        checkbox.checked = selectAll.checked;
+    });
+}
+
+function addSelectedToLibrary() {
+    const form = document.getElementById('resultsForm');
+    const selectedPapers = document.querySelectorAll('.paper-checkbox:checked');
+    
+    if (selectedPapers.length === 0) {
+        alert('Please select at least one paper to add to your library.');
+        return;
+    }
+    
+    if (confirm(`Add ${selectedPapers.length} selected paper(s) to your library?`)) {
+        form.submit();
+    }
+}
+
+function removeSelected() {
+    const selectedPapers = document.querySelectorAll('.paper-checkbox:checked');
+    
+    if (selectedPapers.length === 0) {
+        alert('Please select papers to remove.');
+        return;
+    }
+    
+    if (confirm(`Remove ${selectedPapers.length} selected paper(s) from results?`)) {
+        selectedPapers.forEach(checkbox => {
+            checkbox.closest('.col-md-6').remove();
+        });
+        
+        // Update select all checkbox
+        const remainingCheckboxes = document.querySelectorAll('.paper-checkbox');
+        const selectAll = document.getElementById('selectAll');
+        selectAll.checked = false;
+        
+        // Show success message
+        const alertDiv = document.createElement('div');
+        alertDiv.className = 'alert alert-success alert-dismissible fade show';
+        alertDiv.innerHTML = `
+            <i class="fas fa-check-circle me-2"></i>
+            Removed ${selectedPapers.length} paper(s) from results.
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        const container = document.querySelector('.container');
+        container.insertBefore(alertDiv, container.firstChild);
+    }
+}
+
+async function removeDuplicates() {
+    const papers = document.querySelectorAll('.card-body');
+    
+    if (papers.length === 0) {
+        showAlert('No papers to check for duplicates.', 'warning');
+        return;
+    }
+    
+    // Show loading indicator
+    const loadingAlert = showAlert('🔍 Analyzing papers for duplicates...', 'info', false);
+    
+    try {
+        // Collect paper data for API
+        const paperData = [];
+        papers.forEach((paper, index) => {
+            const titleElement = paper.querySelector('.form-check-label');
+            const authorsElement = paper.querySelector('.text-muted.small.mb-2');
+            const doiLink = paper.querySelector('a[href*="doi.org"]');
+            const yearElement = paper.querySelector('.col-6 i.fa-calendar');
+            const journalElement = paper.querySelector('.mt-1 .fa-journal-whills');
+            
+            if (titleElement) {
+                const title = titleElement.textContent.trim();
+                const authorsText = authorsElement ? authorsElement.textContent.replace(/.*?\s/, '').trim() : '';
+                const authors = authorsText ? authorsText.split(',').map(a => a.trim()) : [];
+                const doi = doiLink ? doiLink.textContent.replace('DOI: ', '').trim() : '';
+                const year = yearElement ? parseInt(yearElement.parentNode.textContent.trim()) : null;
+                const journal = journalElement ? journalElement.parentNode.textContent.trim() : '';
+                
+                paperData.push({
+                    index: index,
+                    title: title,
+                    authors: authors,
+                    doi: doi,
+                    year: year,
+                    journal: journal
+                });
+            }
+        });
+        
+        // Call backend API for duplicate detection
+        const response = await fetch('/api/detect_duplicates', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(paperData)
+        });
+        
+        if (!response.ok) {
+            throw new Error(`API error: ${response.status}`);
+        }
+        
+        const result = await response.json();
+        
+        // Remove loading alert
+        if (loadingAlert && loadingAlert.parentNode) {
+            loadingAlert.remove();
+        }
+        
+        if (result.groups_count === 0) {
+            showAlert('✅ No duplicate papers found. All papers appear to be unique.', 'success');
+            return;
+        }
+        
+        // Show detailed duplicate information with enhanced UI
+        showDuplicateModal(result.duplicate_groups, result.total_duplicates);
+        
+    } catch (error) {
+        console.error('Error detecting duplicates:', error);
+        if (loadingAlert && loadingAlert.parentNode) {
+            loadingAlert.remove();
+        }
+        
+        // Fallback to client-side detection
+        showAlert('⚠️ Server-side detection unavailable. Using basic client-side detection...', 'warning');
+        setTimeout(() => removeDuplicatesClientSide(), 1000);
+    }
+}
+
+// Enhanced modal for duplicate confirmation
+function showDuplicateModal(duplicateGroups, totalDuplicates) {
+    // Create modal HTML
+    const modalHtml = `
+        <div class="modal fade" id="duplicateModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header bg-warning">
+                        <h5 class="modal-title">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            Duplicate Papers Detected
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-info">
+                            <strong>Found ${duplicateGroups.length} group(s) of duplicates</strong><br>
+                            This will remove ${totalDuplicates} duplicate paper(s) while keeping one copy of each.
+                        </div>
+                        <div class="duplicate-groups">
+                            ${duplicateGroups.map((group, index) => `
+                                <div class="card mb-3 border-warning">
+                                    <div class="card-header bg-warning bg-opacity-25">
+                                        <strong>Duplicate Group ${index + 1}</strong>
+                                        <span class="badge bg-warning text-dark ms-2">${group.length} copies</span>
+                                    </div>
+                                    <div class="card-body">
+                                        ${group.map((paper, paperIndex) => `
+                                            <div class="row align-items-center mb-2 ${paperIndex === 0 ? 'border-start border-success border-3 ps-2' : 'border-start border-danger border-3 ps-2'}">
+                                                <div class="col-1">
+                                                    <i class="fas ${paperIndex === 0 ? 'fa-check text-success' : 'fa-trash text-danger'}"></i>
+                                                </div>
+                                                <div class="col-11">
+                                                    <strong>${paper.title}</strong><br>
+                                                    <small class="text-muted">
+                                                        ${paper.authors.length > 0 ? paper.authors.join(', ') : 'No authors'}
+                                                        ${paper.doi ? ` | DOI: ${paper.doi}` : ''}
+                                                        <span class="badge bg-${paper.confidence === 'high' ? 'success' : 'warning'} ms-2">
+                                                            ${paper.confidence} confidence
+                                                        </span>
+                                                    </small>
+                                                </div>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                            <i class="fas fa-times me-2"></i>Cancel
+                        </button>
+                        <button type="button" class="btn btn-danger" onclick="confirmRemoveDuplicates()">
+                            <i class="fas fa-trash me-2"></i>Remove ${totalDuplicates} Duplicate(s)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    // Add modal to page and show
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    const modal = new bootstrap.Modal(document.getElementById('duplicateModal'));
+    
+    // Store duplicate groups for confirmation
+    window.currentDuplicateGroups = duplicateGroups;
+    
+    modal.show();
+    
+    // Clean up modal after hide
+    document.getElementById('duplicateModal').addEventListener('hidden.bs.modal', function () {
+        this.remove();
+    });
+}
+
+// Confirm and remove duplicates
+function confirmRemoveDuplicates() {
+    const duplicateGroups = window.currentDuplicateGroups;
+    const duplicates = [];
+    let removedCount = 0;
+    
+    // Mark and collect duplicates for removal
+    duplicateGroups.forEach(group => {
+        // Keep the first paper (index 0), remove others
+        for (let i = 1; i < group.length; i++) {
+            const paperIndex = group[i].index;
+            const papers = document.querySelectorAll('.card-body');
+            if (papers[paperIndex]) {
+                const element = papers[paperIndex].closest('.col-md-6');
+                if (element) {
+                    // Visual feedback before removal
+                    element.style.border = '3px solid #dc3545';
+                    element.style.backgroundColor = '#f8d7da';
+                    element.style.opacity = '0.6';
+                    element.style.transform = 'scale(0.95)';
+                    element.style.transition = 'all 0.5s ease';
+                    
+                    duplicates.push(element);
+                    removedCount++;
+                }
+            }
+        }
+    });
+    
+    // Close modal
+    const modal = bootstrap.Modal.getInstance(document.getElementById('duplicateModal'));
+    modal.hide();
+    
+    // Remove duplicates with animation
+    setTimeout(() => {
+        duplicates.forEach((element, index) => {
+            setTimeout(() => {
+                element.style.transform = 'scale(0)';
+                element.style.opacity = '0';
+                setTimeout(() => element.remove(), 300);
+            }, index * 100);
+        });
+        
+        // Update UI after removal
+        setTimeout(() => {
+            updateResultsCount();
+            showAlert(
+                `🗑️ Successfully removed ${removedCount} duplicate paper(s) from results. ` +
+                `${document.querySelectorAll('.card-body').length} unique papers remain.`, 
+                'success'
+            );
+        }, duplicates.length * 100 + 500);
+    }, 1000);
+}
+
+// Fallback client-side duplicate detection
+function removeDuplicatesClientSide() {
+    const papers = document.querySelectorAll('.card-body');
+    const duplicates = [];
+    const seen = new Set();
+    
+    papers.forEach((paper, index) => {
+        const titleElement = paper.querySelector('.form-check-label');
+        if (titleElement) {
+            const title = normalizeTitle(titleElement.textContent.trim());
+            
+            if (seen.has(title)) {
+                duplicates.push(paper.closest('.col-md-6'));
+            } else {
+                seen.add(title);
+            }
+        }
+    });
+    
+    if (duplicates.length === 0) {
+        showAlert('No exact duplicate titles found.', 'info');
+        return;
+    }
+    
+    if (confirm(`Found ${duplicates.length} potential duplicate(s) based on title matching. Remove them?`)) {
+        duplicates.forEach(duplicate => duplicate.remove());
+        updateResultsCount();
+        showAlert(`Removed ${duplicates.length} duplicate paper(s) from results.`, 'success');
+    }
+}
+
+// Helper function to normalize titles for comparison
+function normalizeTitle(title) {
+    return title.toLowerCase()
+        .replace(/[^\w\s]/g, '') // Remove punctuation
+        .replace(/\s+/g, ' ') // Normalize spaces
+        .trim();
+}
+
+// Helper function to calculate string similarity (Jaccard similarity)
+function calculateSimilarity(str1, str2) {
+    const set1 = new Set(str1.split(' '));
+    const set2 = new Set(str2.split(' '));
+    const intersection = new Set([...set1].filter(x => set2.has(x)));
+    const union = new Set([...set1, ...set2]);
+    return intersection.size / union.size;
+}
+
+// Helper function to find duplicate groups
+function findDuplicateGroups(paperData) {
+    const groups = [];
+    const processed = new Set();
+    
+    paperData.forEach((paper1, i) => {
+        if (processed.has(i)) return;
+        
+        const group = [paper1];
+        processed.add(i);
+        
+        paperData.forEach((paper2, j) => {
+            if (i >= j || processed.has(j)) return;
+            
+            let isDuplicate = false;
+            
+            // Check exact DOI match (highest priority)
+            if (paper1.doi && paper2.doi && paper1.doi === paper2.doi) {
+                isDuplicate = true;
+            }
+            // Check normalized title similarity
+            else if (paper1.titleNormalized === paper2.titleNormalized) {
+                isDuplicate = true;
+            }
+            // Check fuzzy title similarity (threshold: 0.8)
+            else if (calculateSimilarity(paper1.titleNormalized, paper2.titleNormalized) > 0.8) {
+                isDuplicate = true;
+            }
+            // Check title + author combination
+            else if (paper1.authors && paper2.authors && 
+                     calculateSimilarity(paper1.titleNormalized, paper2.titleNormalized) > 0.6 &&
+                     calculateSimilarity(paper1.authors.toLowerCase(), paper2.authors.toLowerCase()) > 0.7) {
+                isDuplicate = true;
+            }
+            
+            if (isDuplicate) {
+                group.push(paper2);
+                processed.add(j);
+            }
+        });
+        
+        // Only add groups with actual duplicates
+        if (group.length > 1) {
+            groups.push(group);
+        }
+    });
+    
+    return groups;
+}
+
+// Helper function to update results count
+function updateResultsCount() {
+    const remainingPapers = document.querySelectorAll('.card-body').length;
+    const countElement = document.querySelector('.card-header h5');
+    if (countElement) {
+        countElement.innerHTML = `<i class="fas fa-list me-2"></i>Search Results (${remainingPapers} papers found)`;
+    }
+}
+
+// Helper function to show alerts with different types
+function showAlert(message, type = 'info', autoDismiss = true) {
+    const alertDiv = document.createElement('div');
+    const iconClass = type === 'success' ? 'check-circle' : type === 'warning' ? 'exclamation-triangle' : 'info-circle';
+    const bgClass = type === 'success' ? 'alert-success' : type === 'warning' ? 'alert-warning' : 'alert-info';
+    
+    alertDiv.className = `alert ${bgClass} alert-dismissible fade show`;
+    alertDiv.innerHTML = `
+        <i class="fas fa-${iconClass} me-2"></i>
+        ${message}
+        ${autoDismiss ? '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>' : ''}
+    `;
+    
+    const container = document.querySelector('.container');
+    container.insertBefore(alertDiv, container.firstChild);
+    
+    // Auto-dismiss after 5 seconds only if autoDismiss is true
+    if (autoDismiss) {
+        setTimeout(() => {
+            if (alertDiv.parentNode) {
+                alertDiv.remove();
+            }
+        }, 5000);
+    }
+    
+    return alertDiv; // Return reference for manual removal
+}
+
+// Function to save individual paper to library
+async function saveToLibrary(button) {
+    // Check if user is authenticated
+    if (!button.dataset.paperData) {
+        showAlert('Unable to save paper - invalid data', 'error');
+        return;
+    }
+    
+    try {
+        // Parse paper data from button attribute
+        let paperDataStr = button.dataset.paperData;
+        // Handle HTML entities
+        const textarea = document.createElement('textarea');
+        textarea.innerHTML = paperDataStr;
+        paperDataStr = textarea.value;
+        
+        const paperData = JSON.parse(paperDataStr);
+        
+        // Show loading state
+        const originalText = button.innerHTML;
+        button.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Saving...';
+        button.disabled = true;
+        
+        // Send AJAX request to save paper
+        const response = await fetch('/api/save_to_library', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(paperData)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            // Update button to show success state
+            button.innerHTML = '<i class="fas fa-check me-1"></i>Saved!';
+            button.className = 'btn btn-success btn-sm save-paper-btn';
+            button.disabled = true;
+            
+            // Show success message
+            showAlert(
+                `✅ "${paperData.title.substring(0, 50)}${paperData.title.length > 50 ? '...' : ''}" has been saved to your library!`, 
+                'success'
+            );
+        } else {
+            // Reset button state
+            button.innerHTML = originalText;
+            button.disabled = false;
+            
+            // Show error message
+            if (result.message.includes('already in your library')) {
+                button.innerHTML = '<i class="fas fa-check me-1"></i>Already Saved';
+                button.className = 'btn btn-info btn-sm save-paper-btn';
+                button.disabled = true;
+                showAlert(
+                    `ℹ️ "${paperData.title.substring(0, 50)}${paperData.title.length > 50 ? '...' : ''}" is already in your library.`, 
+                    'info'
+                );
+            } else {
+                showAlert(`❌ ${result.message}`, 'error');
+            }
+        }
+        
+    } catch (error) {
+        console.error('Error saving paper:', error);
+        
+        // Reset button state
+        button.innerHTML = originalText;
+        button.disabled = false;
+        
+        showAlert('❌ Error saving paper. Please try again.', 'error');
+    }
+}
+
+// Function to show login prompt for unauthenticated users
+function showLoginPrompt() {
+    showAlert(
+        '🔐 Please <a href="/login" class="alert-link">log in</a> or <a href="/register" class="alert-link">register</a> to save papers to your library.', 
+        'warning'
+    );
+}
+
+// Function to check if papers are already in user's library
+async function checkLibraryStatus() {
+    {% if current_user.is_authenticated and results %}
+    try {
+        // Collect all paper data for checking
+        const papers = [];
+        document.querySelectorAll('.save-paper-btn').forEach((button, index) => {
+            const paperDataStr = button.dataset.paperData;
+            if (paperDataStr) {
+                try {
+                    const textarea = document.createElement('textarea');
+                    textarea.innerHTML = paperDataStr;
+                    const paperData = JSON.parse(textarea.value);
+                    papers.push(paperData);
+                } catch (e) {
+                    console.warn('Could not parse paper data for status check:', e);
+                }
+            }
+        });
+        
+        if (papers.length === 0) return;
+        
+        // Check library status via API
+        const response = await fetch('/api/check_library_status', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(papers)
+        });
+        
+        if (response.ok) {
+            const result = await response.json();
+            
+            // Update buttons for papers already in library
+            result.results.forEach((paper, index) => {
+                if (paper.in_library) {
+                    const button = document.querySelectorAll('.save-paper-btn')[index];
+                    if (button) {
+                        button.innerHTML = '<i class="fas fa-check me-1"></i>Already Saved';
+                        button.className = 'btn btn-info btn-sm save-paper-btn';
+                        button.disabled = true;
+                        
+                        // Add visual indicator
+                        const cardBody = button.closest('.card-body');
+                        if (cardBody && !cardBody.querySelector('.paper-saved-indicator')) {
+                            const indicator = document.createElement('div');
+                            indicator.className = 'paper-saved-indicator';
+                            indicator.innerHTML = '<i class="fas fa-check"></i> In Library';
+                            cardBody.appendChild(indicator);
+                        }
+                    }
+                }
+            });
+        }
+    } catch (error) {
+        console.error('Error checking library status:', error);
+    }
+    {% endif %}
+}
+
+// Initialize page - check library status when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Search page initialized');
+    
+    // Check which papers are already in the user's library
+    setTimeout(checkLibraryStatus, 500); // Small delay to ensure page is fully loaded
+});
+</script>
+{% endblock %}
